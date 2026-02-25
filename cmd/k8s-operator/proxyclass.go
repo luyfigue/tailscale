@@ -186,6 +186,11 @@ func (pcr *ProxyClassReconciler) validate(ctx context.Context, pc *tsapi.ProxyCl
 		}
 	}
 
+	if tc := pc.Spec.TailscaleConfig; tc != nil {
+		if pp := tc.ProxyProtocol; pp != 0 && pp != 1 && pp != 2 {
+			violations = append(violations, field.Invalid(field.NewPath("spec", "tailscale", "proxyProtocol"), pp, "must be 1 or 2"))
+		}
+	}
 	if stat := pc.Spec.StaticEndpoints; stat != nil {
 		if err := validateNodePortRanges(ctx, pcr.Client, pcr.nodePortRange, pc); err != nil {
 			var prs tsapi.PortRanges = stat.NodePort.Ports

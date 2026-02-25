@@ -214,6 +214,15 @@ type TailscaleConfig struct {
 	// https://tailscale.com/kb/1019/subnets#use-your-subnet-routes-from-other-devices
 	// Defaults to false.
 	AcceptRoutes bool `json:"acceptRoutes,omitempty"`
+	// ProxyProtocol can be set to enable PROXY protocol headers for TCP
+	// forwarding on proxies created for LoadBalancer services. When set,
+	// the proxy sends a PROXY protocol header with the original client's
+	// IP address when forwarding TCP connections to the backend service.
+	// Valid values are 1 (PROXY protocol v1) or 2 (PROXY protocol v2).
+	// This is equivalent of the --proxy-protocol flag for tailscale serve.
+	// Defaults to 0 (disabled).
+	// +optional
+	ProxyProtocol int `json:"proxyProtocol,omitempty"`
 }
 
 type StatefulSet struct {

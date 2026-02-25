@@ -9,8 +9,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -23,6 +25,8 @@ import (
 	"k8s.io/client-go/tools/record"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
+
+	"tailscale.com/ipn"
 	tsoperator "tailscale.com/k8s-operator"
 	tsapi "tailscale.com/k8s-operator/apis/v1alpha1"
 	"tailscale.com/kube/kubetypes"
@@ -280,7 +284,12 @@ func (a *ServiceReconciler) maybeProvision(ctx context.Context, logger *zap.Suga
 
 	a.mu.Lock()
 	if a.shouldExposeClusterIP(svc) {
-		sts.ClusterTargetIP = svc.Spec.ClusterIP
+		pp := proxyProtocolVersion(ctx, proxyClass, a.Client)
+		if pp > 0 {
+			sts.ServeConfig = serveConfigForSvc(svc, pp)
+		} else {
+			sts.ClusterTargetIP = svc.Spec.ClusterIP
+		}
 		a.managedIngressProxies.Add(svc.UID)
 		gaugeIngressProxies.Set(int64(a.managedIngressProxies.Len()))
 	} else if a.shouldExposeDNSName(svc) {
@@ -505,4 +514,34 @@ func clusterDomainFromResolverConf(conf *resolvconffile.Config, namespace string
 	}
 	logger.Infof("Cluster domain %q extracted from resolver config", probablyClusterDomain)
 	return probablyClusterDomain
+}
+
+// proxyProtocolVersion returns the PROXY protocol version configured in the
+// ProxyClass with the given name, or 0 if not set.
+func proxyProtocolVersion(ctx context.Context, proxyClassName string, cl client.Client) int {
+	if proxyClassName == "" {
+		return 0
+	}
+	pc := new(tsapi.ProxyClass)
+	if err := cl.Get(ctx, types.NamespacedName{Name: proxyClassName}, pc); err != nil {
+		return 0
+	}
+	if pc.Spec.TailscaleConfig == nil {
+		return 0
+	}
+	return pc.Spec.TailscaleConfig.ProxyProtocol
+}
+
+// serveConfigForSvc generates an ipn.ServeConfig with TCP forwarding for each
+// TCP port in the Service, with the given PROXY protocol version.
+func serveConfigForSvc(svc *corev1.Service, proxyProtocol int) *ipn.ServeConfig {
+	sc := &ipn.ServeConfig{}
+	for _, port := range svc.Spec.Ports {
+		if port.Protocol != "" && port.Protocol != corev1.ProtocolTCP {
+			continue
+		}
+		addr := net.JoinHostPort(svc.Spec.ClusterIP, strconv.Itoa(int(port.Port)))
+		sc.SetTCPForwarding(uint16(port.Port), addr, false, proxyProtocol, "")
+	}
+	return sc
 }

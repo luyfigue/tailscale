@@ -791,7 +791,7 @@ func (a *tailscaleSTSReconciler) reconcileSTS(ctx context.Context, logger *zap.S
 }
 
 func appInfoForProxy(cfg *tailscaleSTSConfig) (string, error) {
-	if cfg.ClusterTargetDNSName != "" || cfg.ClusterTargetIP != "" {
+	if cfg.ClusterTargetDNSName != "" || cfg.ClusterTargetIP != "" || cfg.proxyType == proxyTypeIngressService {
 		return kubetypes.AppIngressProxy, nil
 	}
 	if cfg.TailnetTargetFQDN != "" || cfg.TailnetTargetIP != "" {

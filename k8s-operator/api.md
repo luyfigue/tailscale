@@ -1186,5 +1186,6 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `acceptRoutes` _boolean_ | AcceptRoutes can be set to true to make the proxy instance accept<br />routes advertized by other nodes on the tailnet, such as subnet<br />routes.<br />This is equivalent of passing --accept-routes flag to a tailscale Linux client.<br />https://tailscale.com/kb/1019/subnets#use-your-subnet-routes-from-other-devices<br />Defaults to false. |  |  |
+| `proxyProtocol` _integer_ | ProxyProtocol can be set to enable PROXY protocol headers for TCP<br />forwarding on proxies created for LoadBalancer services. When set,<br />the proxy sends a PROXY protocol header with the original client's<br />IP address when forwarding TCP connections to the backend service.<br />Valid values are 1 (PROXY protocol v1) or 2 (PROXY protocol v2).<br />This is equivalent of the --proxy-protocol flag for tailscale serve.<br />Defaults to 0 (disabled). |  |  |
 
 
